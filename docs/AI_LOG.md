@@ -1,1 +1,47 @@
 # AI Log
+
+Entries record where the agent (opencode) used AI assistance, what it got wrong, and what changed.
+
+## Stage 0 — Manual reading, environment, profiling
+
+- **Used for**: reading `MEDNEXUS_MANUAL.md`, creating the project skeleton, installing DuckDB/pytest
+  in `.venv`, and profiling the four CSVs with aggregate-only DuckDB queries for `docs/DATA_PROFILE.md`
+  and `docs/RULES.md`.
+- **Got wrong**: first profiling script used relation `.fetchone()` (removed in DuckDB 2.0) and had an
+  f-string syntax error; fixed by using `con.execute(...).fetchone()`. Initial draft of `docs/RULES.md`
+  predated the manual's revision adding §4.2a and the 16-hex HMAC / removed-identifier rules.
+- **Changed / rejected**: regenerated `docs/RULES.md` after re-reading the revised manual to record
+  HMAC-SHA256 with 16 hex characters, the runtime collision check, and `SSN`/`DRIVERS`/`PASSPORT`
+  removal; added privacy-scan fields (`SSN`, `DRIVERS`, `PASSPORT`, birth dates). Chose to reject all
+  non-numeric observation values as safer than storing mixed types, and wrote that choice into `docs/RULES.md`.
+
+## Stage 1a — Core modules
+
+- **Used for**: writing `config.py`, `ingest.py`, `validate.py`, `normalize.py`, `deidentify.py`,
+  `store.py`, `ledger.py`, `query.py`, `research.py`, `cli.py`, and `tests/crosscheck.py`.
+- **Got wrong**: `OTHER_COLUMNS` initially omitted primary key columns (`Id`, `START`, `DATE`, `PATIENT`),
+  so `DUPLICATE_EXACT` flagged non-duplicates; fixed by defining `ALL_COLUMNS` with every original CSV
+  column and using it for exact-duplicate signatures. Initial exact-duplicate check used a correlated
+  subquery (O(n^2)); replaced with an `md5(to_json(list_value(...)))` signature and window function.
+  `tests/crosscheck.py` initially passed a DOUBLE into `list_value` with VARCHAR values; fixed by
+  casting every duplicate-signature column to VARCHAR.
+- **Changed / rejected**: kept all rule checks vectorized in DuckDB SQL to handle 1.88 million rows;
+  rejected storing row-level patient identifiers or reasons containing them.
+
+## Stage 1b — Tests and privacy scan
+
+- **Used for**: writing `tests/fixtures.py` and all test modules, plus running the privacy scan and
+  cross-check.
+- **Got wrong**: two test mistakes — a "blank lab value" test blanked the optional `UNITS` column
+  instead of `VALUE`, and a duplicate test expected both `DUPLICATE_PATIENT` and `DUPLICATE_EXACT` on
+  the same row even though `DUPLICATE_PATIENT` removes it first; fixed the tests and added a separate
+  exact-duplicate condition row. `test_query_aimed_at_one_person` called the CLI from the project root
+  instead of the output folder; fixed with `monkeypatch.chdir(out_dir)`.
+- **Changed / rejected**: none of the pipeline rules were changed to make tests pass; only test
+  fixtures and expectations were corrected. `pytest -q` is green (24 passed, 1 skipped), privacy scan
+  finds no fixture identifiers, and the research number matches (66 clean store, 66 raw CSVs).
+
+## Stage 2 — Code freeze
+
+- **Used for**: final `pytest` and `mednexus run`, committing the core and creating the `core-freeze`
+  tag. No core bug fixes were needed after the tag.
