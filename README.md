@@ -13,7 +13,16 @@ Requires Python 3.11+.
 ```sh
 python3 -m venv .venv
 .venv/bin/pip install -e ".[test]"
-.venv/bin/mednexus --help
+. .venv/bin/activate
+mednexus --help
+```
+
+All commands below assume the virtual environment is activated. To run the pipeline on
+any folder containing the four CSVs (`patients.csv`, `conditions.csv`, `medications.csv`,
+`observations.csv`):
+
+```sh
+mednexus run <data_folder> --out <output_folder>
 ```
 
 The made-up ID key comes from `MEDNEXUS_KEY`, or from a git-ignored `secret.key` in the project root

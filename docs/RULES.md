@@ -121,3 +121,9 @@ If a data rule was ambiguous, the safer option was chosen and noted here.
 5. Count distinct patients.
 - Dates are compared as written; no time-zone conversion.
 - Cross-check number: `mednexus research` (clean store) = **66**; `tests/crosscheck.py` (raw CSVs) = **66**. Both match.
+
+## Bad-input test inventory
+
+- Three bad-input tests: unit conversion (converted and unknown HbA1c units), impossible date
+  (`DATE_IMPOSSIBLE`), and unknown patient (`ORPHAN_PATIENT`), plus the query refusal test
+  (count below `MIN_COUNT` returns `"suppressed: fewer than 10"`).

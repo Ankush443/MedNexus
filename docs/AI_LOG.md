@@ -45,3 +45,16 @@ Entries record where the agent (opencode) used AI assistance, what it got wrong,
 
 - **Used for**: final `pytest` and `mednexus run`, committing the core and creating the `core-freeze`
   tag. No core bug fixes were needed after the tag.
+
+## Stage 3 — Final verification and docs
+
+- **Used for**: removing the skipped placeholder test, running the full test report (pytest, fixture
+  run, real-data run, cross-check, privacy scan, fresh install), writing `docs/DEMO.md` and
+  `docs/TEST_REPORT.md`, and checking the final git state.
+- **Got wrong**: the README omitted virtual-environment activation, so `python` and `mednexus`
+  commands failed on a fresh install; `docs/DESIGN.md` was 620 words (over the one-page target).
+- **Changed / rejected**: added `. .venv/bin/activate` and the one-command pipeline invocation to
+  `README.md`, shortened `docs/DESIGN.md` to 498 words while keeping the Limits section, updated
+  `docs/RULES.md` and `docs/DESIGN.md` to describe the three bad-input tests plus the query refusal
+  test, and recorded the real-output birth-date-string collision in `docs/OPEN_ISSUES.md` without
+  changing any rule, threshold, or pipeline code.

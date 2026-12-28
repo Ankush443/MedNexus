@@ -89,8 +89,3 @@ def test_query_aimed_at_one_person(tmp_path, monkeypatch):
     monkeypatch.chdir(out_dir)
     assert cli_main(["query", "--diagnosis", DIAGNOSIS_CODE, "--lab", HBA1C_CODE,
                      "--above", "9.0"]) == 2
-
-
-@pytest.mark.skip(reason="Reserved for later discussion (manual §7.2 item 5)")
-def test_custom_badinput_placeholder():
-    """Placeholder for the custom bad-input test to be decided with the developer."""
