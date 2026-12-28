@@ -77,3 +77,13 @@ Entries record where the agent (opencode) used AI assistance, what it got wrong,
   counts live only in the internal audit table. `docs/DESIGN.md` was trimmed to stay under 500 words
   while adding the differencing feature (credited to the query auditing / disclosure control
   differencing attack) and its plain limits.
+
+## Stage 5 — Performance fix
+
+- **Used for**: timing each `mednexus run` stage on the real CSVs and fixing the slow step.
+- **Got wrong**: `_drop_rows` in `normalize.py` inserted rejected row numbers with `executemany`
+  one row at a time; dropping 108,308 `VALUE_NOT_NUMERIC` rows took ~67 s of an ~82 s run, which
+  led to the run appearing stuck and being interrupted.
+- **Changed / rejected**: replaced the row-by-row insert with one bulk `SELECT CAST(unnest(?) AS BIGINT)`
+  statement. The full run now takes ~8 s, `pytest -q` stays green (35 passed), and the ledger,
+  summary, and research number (66) are byte-for-byte identical. No rules or thresholds changed.

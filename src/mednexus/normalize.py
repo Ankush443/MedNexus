@@ -39,8 +39,11 @@ def _drop_rows(
     """Remove rows by original row number while preserving _row on remaining rows."""
     if not rows:
         return
-    con.execute("CREATE OR REPLACE TEMP TABLE _drop_ids(_row BIGINT)")
-    con.executemany("INSERT INTO _drop_ids VALUES (?)", [(r.row,) for r in rows])
+    con.execute(
+        "CREATE OR REPLACE TEMP TABLE _drop_ids AS "
+        "SELECT CAST(unnest(?) AS BIGINT) AS _row",
+        [[r.row for r in rows]],
+    )
     con.execute(f'DELETE FROM "{table}" WHERE _row IN (SELECT _row FROM _drop_ids)')
 
 
