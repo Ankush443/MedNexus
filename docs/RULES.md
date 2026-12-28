@@ -10,6 +10,10 @@ If a data rule was ambiguous, the safer option was chosen and noted here.
 - Expected headers must match `docs/DATA_PROFILE.md` exactly; missing files or header mismatches are input errors (exit code 1).
 - Row numbers in the ingestion stage and ledger are 1-based data row numbers (header excluded), named `_row`.
 - Every rejected or removed row is logged in `ledger.csv` with `file, row, rule, reason` and no identifiers in any column.
+- Implemented rules (all enforced in `src/mednexus/validate.py` and applied in `src/mednexus/normalize.py`):
+  `REQUIRED_BLANK`, `DATE_FORMAT`, `DATE_IMPOSSIBLE`, `DATE_ORDER`, `DUPLICATE_PATIENT`,
+  `DUPLICATE_EXACT`, `DUPLICATE_CONFLICT`, `ORPHAN_PATIENT`, `UNIT_UNKNOWN`,
+  `VALUE_NOT_NUMERIC`, `VALUE_RANGE`, `UNIT_CONVERTED`.
 - Privacy scan (manual §7.3) also checks that no `SSN`, `DRIVERS`, `PASSPORT`, or birth-date value from
   the fixture appears in any output file, DuckDB table, or captured console output.
 - A rule's `reason` text never contains patient IDs, names, addresses, or dates of birth; it points to the file and row number only.
@@ -94,10 +98,12 @@ If a data rule was ambiguous, the safer option was chosen and noted here.
 
 ## Clean store and ledger
 
-- `mednexus.duckdb` contains only: `patient(pid, age_at_first_metformin)`,
+- `mednexus.duckdb` contains four clean tables: `patient(pid, age_at_first_metformin)`,
   `condition(pid, code, description, start_date, stop_date)`,
   `medication(pid, rxnorm_code, ingredient, description, start_date, stop_date)`,
-  `observation(pid, loinc_code, value, unit, obs_date)`.
+  `observation(pid, loinc_code, value, unit, obs_date)`, plus an internal query-audit table
+  `_query_counts(filters, count)` holding the filter set and exact count of each answered query
+  for the differencing check (no identifiers).
 - The DuckDB file is written to a temporary file first and renamed only on success.
 - `ledger.csv` has columns `file, row, rule, reason`; a rule/count summary is also written
   (to `ledger_summary.csv` in the output folder).
@@ -109,8 +115,20 @@ If a data rule was ambiguous, the safer option was chosen and noted here.
 - Only fixed filters are exposed: `diagnosis` (code), `drug` (ingredient), `lab` (LOINC code plus `>` threshold),
   `age_min`, `age_max`, `after_first_drug`. No free-form SQL.
 - Small-count rule: if the count is less than `MIN_COUNT`, return `"suppressed: fewer than 10"` and no number.
-- No rounding in phase 1 (documented limit).
-- Every query is logged to `query_log.csv` with timestamp, filter names/values, and count or `"suppressed"`.
+- Differencing rule (exact conditions): keep a record of every query that returned a count of 10 or
+  more, with its filter set and exact count, in `_query_counts` inside `mednexus.duckdb`; never write
+  exact counts to `query_log.csv`. Before answering a new query Q, look for a previously answered
+  query P such that (a) Q has exactly the same filter keys as P plus exactly one additional key, or
+  P has exactly one key that Q lacks (all shared keys have identical values), (b) both counts are
+  10 or more, and (c) the absolute difference between the two counts is between 1 and 9 inclusive.
+  If such P exists, refuse Q with `"refused: differencing risk"` and return no number; log the
+  refusal. Apply the small-count rule first, and never use a refused query as a base for a later
+  comparison. Never return the difference or either count.
+- Rounding: exact counts by default; `--round-5` on `mednexus query` rounds a published count to the
+  nearest 5 (halves up). Rounding affects only the printed count; differencing and its record use
+  the exact count.
+- Every query is logged to `query_log.csv` with timestamp, filter names/values, and decision only
+  (`"answered"`, `"suppressed"`, or `"refused"`); no exact counts or identifiers.
 
 ## Research question (fixed)
 
@@ -124,6 +142,6 @@ If a data rule was ambiguous, the safer option was chosen and noted here.
 
 ## Bad-input test inventory
 
-- Three bad-input tests: unit conversion (converted and unknown HbA1c units), impossible date
-  (`DATE_IMPOSSIBLE`), and unknown patient (`ORPHAN_PATIENT`), plus the query refusal test
-  (count below `MIN_COUNT` returns `"suppressed: fewer than 10"`).
+- Four bad-input tests: unit conversion (converted and unknown HbA1c units), impossible date
+  (`DATE_IMPOSSIBLE`), stop before start (`DATE_ORDER`), and unknown patient (`ORPHAN_PATIENT`),
+  plus the query refusal test (count below `MIN_COUNT` returns `"suppressed: fewer than 10"`).

@@ -77,6 +77,9 @@ mednexus query --diagnosis 44054006 --drug metformin --lab 4548-4 --above 5.7 --
 ```
 
 A query whose count is below 10 prints `suppressed: fewer than 10` and exits with code `2`.
+A query that could reveal one person by differencing an answered query (one extra/dropped filter
+key and a count difference of 1..9) prints `refused: differencing risk` and exits with code `2`.
+Add `--round-5` to round a published count to the nearest 5 (off by default).
 
 ## Outputs
 
@@ -85,7 +88,7 @@ A query whose count is below 10 prints `suppressed: fewer than 10` and exits wit
 | `mednexus.duckdb` | Clean tables: `patient(pid, age_at_first_metformin)`, `condition(pid, code, description, start_date, stop_date)`, `medication(pid, rxnorm_code, ingredient, description, start_date, stop_date)`, `observation(pid, loinc_code, value, unit, obs_date)`. Written via a temporary file and renamed on success. |
 | `ledger.csv` | `file, row, rule, reason` for every rejected, removed, converted, or flagged row. No identifiers. Row is the 1-based CSV data row (header excluded). |
 | `ledger_summary.csv` | `rule, count` summary of ledger entries. |
-| `query_log.csv` | Timestamp, fixed filter names/values, and count or `suppressed` for every query. No identifiers. |
+| `query_log.csv` | Timestamp, fixed filter names/values, and decision (`answered`, `suppressed`, or `refused`) for every query. No exact counts or identifiers. |
 | `secret.key` | Random 32-byte HMAC key in the project root (git-ignored), or `MEDNEXUS_KEY` from the environment. |
 
 ## Demo script
@@ -98,7 +101,7 @@ mednexus badinput demo_out               # runs each bad-input test on fixture c
 
 `mednexus badinput <folder>` creates `<folder>/badinput_runs` and runs `tests/test_bad_inputs.py` there,
 showing the ledger response for converted/unknown units, impossible dates, unknown patients, and the
-suppressed single-person query.
+stop-before-start date, unknown patient, and suppressed single-person query.
 
 ## Design, rules, and logs
 

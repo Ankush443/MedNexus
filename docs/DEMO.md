@@ -65,21 +65,45 @@ Expected output:
 12
 ```
 
-Each query appends an identifier-free row to `query_log.csv`.
+Each query appends an identifier-free decision (`answered` or `refused`) to `query_log.csv`, never
+an exact count.
 
-## 5. Show the bad-input tests
+## 5. Show the differencing refusal
+
+From the `demo_out` folder:
+
+```sh
+mednexus query --diagnosis 44054006
+mednexus query --diagnosis 44054006 --age-min 59
+```
+
+Expected output:
+
+```
+12
+refused: differencing risk
+```
+
+The second query has one extra filter key (`age_min`) and an exact count 1 lower than the first
+(11 vs 12), so it is refused with exit code 2 and no number. Neither count is logged; only
+`answered` and `refused` appear in `query_log.csv`. To round a published count to the nearest 5,
+add `--round-5` (default off; the differencing check still uses exact counts).
+
+## 6. Show the bad-input tests
 
 ```sh
 cd ..
 mednexus badinput demo_out
 ```
 
-Expected result: `4 passed` (three bad-input tests plus the query refusal test).
+Expected result: `5 passed` (four bad-input tests plus the query refusal test).
 What each one shows on screen:
 
 - `test_hba1c_wrong_unit` — `UNIT_CONVERTED` and `UNIT_UNKNOWN` appear in the ledger; the converted
   HbA1c value is stored as `%` (0.09148 × 50 + 2.152).
 - `test_impossible_date` — `DATE_IMPOSSIBLE` appears in the ledger with count 1.
+- `test_stop_before_start` — `DATE_ORDER` appears in the ledger with count 1, and the bad condition
+  row (STOP before START) is absent from `mednexus.duckdb`.
 - `test_unknown_patient` — `ORPHAN_PATIENT` appears in the ledger with count 1.
 - `test_query_aimed_at_one_person` — prints `suppressed: fewer than 10` and returns exit code 2.
 

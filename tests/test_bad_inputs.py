@@ -67,6 +67,27 @@ def test_impossible_date(tmp_path):
     assert result.counts["DATE_IMPOSSIBLE"] == 1
 
 
+def test_stop_before_start(tmp_path):
+    conds = condition_rows(12)
+    conds[0][1] = "2019-12-31"  # STOP earlier than START 2020-01-01
+    data_dir = write_fixture(tmp_path / "data", conditions=conds)
+    out_dir = tmp_path / "out"
+    result = _pipeline(data_dir, out_dir)
+    assert result.counts["DATE_ORDER"] == 1
+    with (out_dir / "ledger.csv").open(encoding="utf-8") as handle:
+        rows = list(csv.DictReader(handle))
+    assert any(r["rule"] == "DATE_ORDER" and r["file"] == "conditions.csv" for r in rows)
+    con = duckdb.connect(str(out_dir / "mednexus.duckdb"), read_only=True)
+    bad_row_count = con.execute(
+        "SELECT count(*) FROM condition WHERE start_date = '2020-01-01' "
+        "AND stop_date = '2019-12-31'"
+    ).fetchone()[0]
+    kept_count = con.execute("SELECT count(*) FROM condition").fetchone()[0]
+    con.close()
+    assert bad_row_count == 0
+    assert kept_count == 11
+
+
 def test_unknown_patient(tmp_path):
     meds = medication_rows(12)
     meds[0][2] = "FID999"

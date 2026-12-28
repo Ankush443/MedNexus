@@ -7,6 +7,7 @@ from pathlib import Path
 
 import duckdb
 
+from mednexus.cli import main as cli_main
 from mednexus.config import DIAGNOSIS_CODE, HBA1C_CODE, SUPPRESSED_MESSAGE
 from mednexus.deidentify import build_clean_tables
 from mednexus.ingest import load_all
@@ -49,3 +50,14 @@ def test_small_count_is_suppressed_and_logged(tmp_path):
     assert len(rows) == 1
     assert rows[0]["result"] == "suppressed"
     assert "diagnosis" in rows[0]["filters"] and "above" in rows[0]["filters"]
+
+
+def test_round_5_option_rounds_published_count_only(tmp_path, monkeypatch, capsys):
+    db = _store(tmp_path)
+    monkeypatch.chdir(tmp_path)
+    assert cli_main(["query", "--diagnosis", DIAGNOSIS_CODE]) == 0
+    assert capsys.readouterr().out.strip() == "12"
+    assert cli_main(["query", "--diagnosis", DIAGNOSIS_CODE, "--round-5"]) == 0
+    assert capsys.readouterr().out.strip() == "10"
+    with (tmp_path / "query_log.csv").open(encoding="utf-8") as handle:
+        assert [row["result"] for row in csv.DictReader(handle)] == ["answered", "answered"]

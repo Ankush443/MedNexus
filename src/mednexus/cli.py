@@ -51,6 +51,7 @@ def cmd_query(args: argparse.Namespace) -> int:
         above=args.above,
         age_min=args.age_min,
         age_max=args.age_max,
+        round_5=args.round_5,
     )
     print(result)
     return 2 if isinstance(result, str) else 0
@@ -96,6 +97,7 @@ def build_parser() -> argparse.ArgumentParser:
     query.add_argument("--above", type=float, help="lab value threshold (comparison >)")
     query.add_argument("--age-min", type=int, help="minimum age at first metformin")
     query.add_argument("--age-max", type=int, help="maximum age at first metformin")
+    query.add_argument("--round-5", action="store_true", help="round answered counts to nearest 5")
     query.set_defaults(func=cmd_query)
 
     research = sub.add_parser("research", help="run the fixed research question")

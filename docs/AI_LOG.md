@@ -58,3 +58,22 @@ Entries record where the agent (opencode) used AI assistance, what it got wrong,
   `docs/RULES.md` and `docs/DESIGN.md` to describe the three bad-input tests plus the query refusal
   test, and recorded the real-output birth-date-string collision in `docs/OPEN_ISSUES.md` without
   changing any rule, threshold, or pipeline code.
+
+## Stage 4 — 4th bad-input test, differencing check, and `--round-5`
+
+- **Used for**: confirming `DATE_ORDER` was already implemented, adding `test_stop_before_start`,
+  implementing the differencing check and `--round-5`, writing `tests/test_differencing.py` and
+  rounding tests, running the real-data check (run, research, cross-check, privacy scan, differencing
+  example), and updating all five docs.
+- **Got wrong**: the first differencing implementation kept exact counts in an in-memory dict, so
+  separate `mednexus query` processes could not see earlier queries and the fixture demo did not
+  refuse; fixed by using an internal `_query_counts` table inside `mednexus.duckdb` as allowed by
+  the task. The first real-data differencing attempt assumed a single `age_min` on the
+  diagnosis-only cohort would remove 1..9 patients; it does not on this data, so the example runs
+  `diagnosis`, then `diagnosis + age_min 18`, then `diagnosis + age_min 18 + age_max 51` to show a
+  genuine refusal. A SQL typo in the real-data privacy scan (`SELECT col_type, DISTINCT`) was fixed.
+- **Changed / rejected**: no existing rule, threshold, or research question was changed; `query_log.csv`
+  now records decisions (`answered`, `suppressed`, `refused`) instead of exact counts, and exact
+  counts live only in the internal audit table. `docs/DESIGN.md` was trimmed to stay under 500 words
+  while adding the differencing feature (credited to the query auditing / disclosure control
+  differencing attack) and its plain limits.
